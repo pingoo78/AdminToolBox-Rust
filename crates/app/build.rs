@@ -13,6 +13,25 @@
 // If not, see <https://www.gnu.org/licenses/>.
 
 fn main() {
+    // DLL importées cherchées dans System32 seulement (LOAD_LIBRARY_SEARCH_SYSTEM32) : l'exécutable
+    // étant élevé, une DLL piégée déposée à côté de lui ne doit jamais être chargée.
+    println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+    // Cette option ne vaut que pour les imports directs : netapi32, par exemple, chercherait encore
+    // ses propres dépendances à côté de l'exécutable. Ces DLL sont donc chargées à la demande, une
+    // fois la recherche restreinte par `restrict_dll_search`.
+    for dll in [
+        "dwmapi",
+        "dwrite",
+        "iphlpapi",
+        "netapi32",
+        "uiautomationcore",
+        "uxtheme",
+        "winhttp",
+    ] {
+        println!("cargo:rustc-link-arg-bins=/DELAYLOAD:{dll}.dll");
+    }
+    println!("cargo:rustc-link-arg-bins=delayimp.lib");
+
     let config = slint_build::CompilerConfiguration::new().with_style("fluent".into());
     slint_build::compile_with_config("ui/main.slint", config)
         .expect("compilation de l'interface Slint");

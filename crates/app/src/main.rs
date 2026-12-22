@@ -15,5 +15,6 @@
 #![windows_subsystem = "windows"]
 
 fn main() -> Result<(), slint::PlatformError> {
+    admintoolbox_ui::restrict_dll_search();
     admintoolbox_ui::run()
 }

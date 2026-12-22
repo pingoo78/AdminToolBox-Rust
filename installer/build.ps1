@@ -63,7 +63,11 @@ $msi = Join-Path $PSScriptRoot "AdminToolBox-Rust-$version-win-x64.msi"
 
 Push-Location -LiteralPath $root
 try {
-    Invoke-Native cargo @('build', '--release', '--locked', '--target', $target)
+    # Les messages de panique embarquent les chemins des sources : le dossier personnel est masqué.
+    # Ces options s'ajoutent à celles de .cargo\config.toml.
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+    $remap = "target.$target.rustflags=['--remap-path-prefix=$cargoHome=cargo', '--remap-path-prefix=$root=src']"
+    Invoke-Native cargo @('build', '--release', '--locked', '--target', $target, '--config', $remap)
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
         throw "Exécutable introuvable : $exe"
     }

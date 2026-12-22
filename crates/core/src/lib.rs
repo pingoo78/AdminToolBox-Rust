@@ -18,6 +18,7 @@
 pub mod app_info;
 pub mod availability;
 pub mod catalog;
+mod environment;
 pub mod filter;
 pub mod icons;
 pub mod launcher;
@@ -26,4 +27,5 @@ pub mod paths;
 pub mod settings;
 pub mod system_info;
 pub mod theme;
+mod unelevated;
 pub mod update_check;

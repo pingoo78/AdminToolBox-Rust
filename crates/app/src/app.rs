@@ -29,9 +29,6 @@ use admintoolbox_core::{
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
-use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::core::w;
 
 use crate::{FocusRequest, InfoData, MainWindow, Theme, ToolData, titlebar};
 
@@ -333,17 +330,10 @@ fn connect(ui: &MainWindow) {
     });
 
     ui.on_open_link(|| {
-        // SAFETY : chaînes littérales terminées par un zéro, sans fenêtre parente.
-        unsafe {
-            ShellExecuteW(
-                None,
-                w!("open"),
-                w!("https://github.com/pingoo78/AdminToolBox-Rust"),
-                None,
-                None,
-                SW_SHOWNORMAL,
-            );
-        }
+        // L'Explorateur ouvre le navigateur sans élévation ; hors du thread de l'interface.
+        spawn("lien", || {
+            let _ = launcher::open_url("https://github.com/pingoo78/AdminToolBox-Rust");
+        });
     });
 
     ui.on_minimize(titlebar::minimize);

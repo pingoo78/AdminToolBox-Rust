@@ -17,7 +17,7 @@
 use crate::models::ToolItem;
 use crate::paths;
 use std::path::{Component, Path, PathBuf};
-use windows::ApplicationModel::Package;
+use windows::ApplicationModel::{Package, PackageSignatureKind};
 use windows::Management::Deployment::PackageManager;
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
@@ -30,17 +30,12 @@ use windows::core::{HSTRING, PCWSTR};
 /// Utile pour les consoles RSAT/Active Directory absentes des postes non-serveur.
 /// Un protocole est toujours considéré comme disponible.
 pub fn is_available(tool: &ToolItem) -> bool {
-    resolve_full_path(tool.icon_lookup_file(), allows_app_execution_alias(tool)).is_some()
-        || is_protocol(&tool.file_name)
+    resolve_tool_file(tool, tool.icon_lookup_file()).is_some() || is_protocol(&tool.file_name)
 }
 
 /// Chemin vers lequel pointe l'icône de l'outil, ou `None` (outil absent ou icône introuvable).
 pub fn resolve_icon_source(tool: &ToolItem) -> Option<PathBuf> {
-    match tool.icon_package_family_name {
-        Some(family_name) => resolve_packaged_full_path(family_name, tool.icon_lookup_file()),
-        None => resolve_full_path(tool.icon_lookup_file(), allows_app_execution_alias(tool))
-            .map(PathBuf::from),
-    }
+    resolve_tool_file(tool, tool.icon_lookup_file()).map(PathBuf::from)
 }
 
 /// Chemin absolu de confiance, ou protocole tel quel.
@@ -48,13 +43,18 @@ pub fn resolve_launch_target(tool: &ToolItem) -> Option<String> {
     if is_protocol(&tool.file_name) {
         Some(tool.file_name.to_string())
     } else {
-        resolve_full_path(&tool.file_name, allows_app_execution_alias(tool))
+        resolve_tool_file(tool, &tool.file_name)
     }
 }
 
-// Seul Windows Terminal est un App Execution Alias (dossier WindowsApps de l'utilisateur).
-fn allows_app_execution_alias(tool: &ToolItem) -> bool {
-    tool.icon_package_family_name.is_some()
+/// Un outil fourni par un paquet MSIX (Windows Terminal) n'est cherché que dans le dossier
+/// d'installation du paquet : son alias d'exécution se trouve dans le profil, donc modifiable.
+fn resolve_tool_file(tool: &ToolItem, file_name: &str) -> Option<String> {
+    match tool.icon_package_family_name {
+        Some(family_name) => resolve_packaged_full_path(family_name, file_name)
+            .map(|path| path.to_string_lossy().into_owned()),
+        None => resolve_full_path(file_name),
+    }
 }
 
 fn is_protocol(file_name: &str) -> bool {
@@ -65,7 +65,7 @@ fn is_protocol(file_name: &str) -> bool {
 /// L'application étant élevée, seuls des dossiers protégés en écriture sont consultés : le PATH
 /// (qui peut contenir des dossiers modifiables par un utilisateur standard) est volontairement
 /// ignoré.
-fn resolve_full_path(file_name: &str, allow_app_execution_alias: bool) -> Option<String> {
+fn resolve_full_path(file_name: &str) -> Option<String> {
     if is_protocol(file_name) {
         return protocol_registered(file_name.trim_end_matches(':')).then(|| file_name.to_string());
     }
@@ -82,16 +82,12 @@ fn resolve_full_path(file_name: &str, allow_app_execution_alias: bool) -> Option
 
     let system_directory = paths::system_directory();
     let windows_directory = paths::windows_directory();
-    let mut candidate_directories = vec![
+    let candidate_directories = [
         system_directory.clone(),
         windows_directory.clone(),
         windows_directory.join("SysWOW64"),
         system_directory.join("WindowsPowerShell").join("v1.0"),
     ];
-
-    if allow_app_execution_alias && let Some(local_app_data) = paths::local_app_data() {
-        candidate_directories.push(local_app_data.join("Microsoft").join("WindowsApps"));
-    }
 
     candidate_directories
         .into_iter()
@@ -100,8 +96,7 @@ fn resolve_full_path(file_name: &str, allow_app_execution_alias: bool) -> Option
         .map(|candidate| candidate.to_string_lossy().into_owned())
 }
 
-/// Équivalent de `File.Exists`. `Path::is_file` échoue sur les alias d'exécution (points
-/// d'analyse que l'on ne peut pas ouvrir) : on lit seulement les attributs.
+/// Équivalent de `File.Exists` : on lit seulement les attributs, sans ouvrir le fichier.
 pub(crate) fn file_exists(path: &Path) -> bool {
     let wide = HSTRING::from(path.as_os_str());
     // SAFETY: `wide` est terminée par zéro et vit pendant l'appel.
@@ -130,8 +125,7 @@ fn protocol_registered(scheme: &str) -> bool {
     true
 }
 
-/// Chemin d'un fichier dans le dossier d'installation réel d'un paquet MSIX (pour extraire
-/// l'icône d'un exécutable dont l'alias d'exécution n'en a pas, comme Windows Terminal).
+/// Chemin d'un fichier dans le dossier d'installation réel d'un paquet MSIX de confiance.
 /// Toute erreur donne `None`.
 fn resolve_packaged_full_path(family_name: &str, file_name: &str) -> Option<PathBuf> {
     let package = find_package(family_name).ok().flatten()?;
@@ -146,7 +140,24 @@ fn find_package(family_name: &str) -> windows::core::Result<Option<Package>> {
         &HSTRING::new(),
         &HSTRING::from(family_name),
     )?;
-    Ok(packages.into_iter().next())
+    Ok(packages.into_iter().find(|package| {
+        matches!(
+            (package.IsDevelopmentMode(), package.SignatureKind()),
+            (Ok(development), Ok(signature)) if is_trusted_package(development, signature)
+        )
+    }))
+}
+
+/// Un paquet en mode développeur ou signé hors Store/système/entreprise peut pointer vers des
+/// fichiers choisis par un utilisateur standard.
+fn is_trusted_package(development_mode: bool, signature: PackageSignatureKind) -> bool {
+    !development_mode
+        && [
+            PackageSignatureKind::Store,
+            PackageSignatureKind::System,
+            PackageSignatureKind::Enterprise,
+        ]
+        .contains(&signature)
 }
 
 #[cfg(test)]
@@ -192,6 +203,17 @@ mod tests {
             Some("__admintoolbox_absent__:")
         );
         assert_eq!(resolve_icon_source(&unknown), None);
+    }
+
+    #[test]
+    fn paquets_de_confiance() {
+        use PackageSignatureKind as Kind;
+        for kind in [Kind::Store, Kind::System, Kind::Enterprise] {
+            assert!(is_trusted_package(false, kind));
+            assert!(!is_trusted_package(true, kind));
+        }
+        assert!(!is_trusted_package(false, Kind::None));
+        assert!(!is_trusted_package(false, Kind::Developer));
     }
 
     #[test]

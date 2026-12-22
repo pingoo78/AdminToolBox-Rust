@@ -18,7 +18,18 @@
 mod app;
 mod titlebar;
 
+use windows::Win32::System::LibraryLoader::{
+    LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
+};
+
 slint::include_modules!();
+
+/// Limite à System32 les DLL chargées en cours d'exécution, en complément de l'option de l'éditeur de
+/// liens (voir build.rs) qui couvre celles importées au démarrage.
+pub fn restrict_dll_search() {
+    // SAFETY : réglage du processus, sans pointeur. Un échec laisse le comportement par défaut.
+    let _ = unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) };
+}
 
 /// Lance l'application et rend la main à sa fermeture.
 pub fn run() -> Result<(), slint::PlatformError> {

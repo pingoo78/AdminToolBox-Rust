@@ -304,8 +304,8 @@ fn build() -> Vec<ToolItem> {
             Consoles,
             "cmd.exe",
         ),
-        // icon_package_family_name : le wt.exe résolu via PATH n'est qu'un stub App Execution Alias
-        // sans icône propre ; on va chercher l'icône dans le vrai dossier d'installation MSIX.
+        // icon_package_family_name : wt.exe est pris dans le dossier d'installation MSIX (icône et
+        // lancement), jamais via son alias d'exécution, situé dans le profil utilisateur.
         ToolItem {
             icon_package_family_name: Some("Microsoft.WindowsTerminal_8wekyb3d8bbwe"),
             ..tool(

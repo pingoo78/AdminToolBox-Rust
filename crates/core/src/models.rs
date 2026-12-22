@@ -32,13 +32,13 @@ pub struct ToolItem {
     pub name: &'static str,
     pub description: &'static str,
     pub category: ToolCategory,
-    /// Fichier ou protocole passé à ShellExecute (« eventvwr.msc », « windowsdefender: »...).
+    /// Fichier ou protocole à ouvrir (« eventvwr.msc », « windowsdefender: »...).
     pub file_name: Cow<'static, str>,
     pub arguments: &'static str,
     /// Fichier dont on extrait l'icône, s'il diffère de `file_name`.
     pub icon_file_name: Option<Cow<'static, str>>,
-    /// Famille de paquet MSIX dont on extrait l'icône, quand le binaire lancé n'est qu'un alias
-    /// d'exécution sans icône propre.
+    /// Famille du paquet MSIX qui contient le programme : celui-ci est lancé, et son icône extraite,
+    /// depuis le dossier d'installation protégé du paquet.
     pub icon_package_family_name: Option<&'static str>,
     /// Image PNG prête à l'emploi (chemin absolu), prioritaire sur toute extraction.
     pub icon_image_path: Option<String>,

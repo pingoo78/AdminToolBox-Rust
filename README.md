@@ -8,7 +8,7 @@
 
 Consoles MMC, panneaux de configuration, PowerShell, outils Active Directory, LAPS... plus besoin de retenir le nom d'une commande ni de fouiller dans les menus Windows.
 
-![Version](https://img.shields.io/badge/version-1.1.0-0F6CBD?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.1.1-0F6CBD?style=for-the-badge)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows11&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-2024-CE422B?style=for-the-badge&logo=rust&logoColor=white)
 ![Slint](https://img.shields.io/badge/UI-Slint-2379F4?style=for-the-badge)
@@ -70,7 +70,7 @@ Ce projet est la réécriture en Rust de la [version .NET (WinUI 3) d'AdminToolB
 | 🔽 **Panneaux réductibles** | Une flèche réduit les infos du poste ; l'état est mémorisé, même après redémarrage. |
 | 📐 **Interface adaptative** | Navigation étendue, compacte ou minimale selon la largeur de la fenêtre. |
 | 🌗 **Thèmes** | Clair, sombre ou système, mémorisé entre les sessions. |
-| 🔐 **Sécurité** | Élévation UAC, outils lancés par chemin absolu depuis des dossiers de confiance (jamais le `PATH`). Seule exception : l'alias d'exécution de Windows Terminal, propre à l'utilisateur. |
+| 🔐 **Sécurité** | Élévation UAC, outils lancés par chemin absolu depuis des dossiers protégés, sans passer par le `PATH` ni par les associations de fichiers de l'utilisateur. Paramètres, Sécurité Windows et les liens web s'ouvrent sans droits administrateur. |
 | 🔄 **Mises à jour** | Vérification au démarrage de la dernière release GitHub de ce dépôt (indépendante de la version .NET), statut visible dans les paramètres. |
 
 ## 🧩 Catégories et outils
