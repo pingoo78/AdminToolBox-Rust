@@ -14,7 +14,7 @@ Consoles MMC, panneaux de configuration, PowerShell, outils Active Directory, LA
 ![Slint](https://img.shields.io/badge/UI-Slint-2379F4?style=for-the-badge)
 ![Licence](https://img.shields.io/badge/licence-GPL%20v3-2E8B57?style=for-the-badge)
 
-[✨ Fonctionnalités](#-fonctionnalités) · [🧩 Outils](#-catégories-et-outils) · [📥 Installation](#-installation) · [🛠️ Compiler](#️-compilation-et-installateur)
+[📥 Télécharger](https://github.com/pingoo78/AdminToolBox-Rust/releases/latest) · [✨ Fonctionnalités](#-fonctionnalités) · [🧩 Outils](#-catégories-et-outils) · [📥 Installation](#-installation) · [🛠️ Compiler](#️-compilation-et-installateur)
 
 </div>
 
@@ -127,7 +127,7 @@ Ce projet est la réécriture en Rust de la [version .NET (WinUI 3) d'AdminToolB
 
 ## 📥 Installation
 
-1. Générez le fichier `AdminToolBox-Rust-<version>-win-x64.msi` (voir [Installateur](#-installateur-msi)).
+1. Téléchargez le fichier `AdminToolBox-Rust-x.y.z-win-x64.msi` depuis la page des [**Releases**](https://github.com/pingoo78/AdminToolBox-Rust/releases/latest).
 2. Lancez-le et suivez l'assistant (installation dans `Program Files\AdminToolBox-Rust`, raccourci **AdminToolBox (Rust)** dans le menu Démarrer).
 3. Démarrez **AdminToolBox (Rust)** : une invite UAC apparaît, c'est normal.
 
