@@ -488,6 +488,8 @@ fn load_in_background(ui: &MainWindow) {
     let weak_info = weak.clone();
     spawn("systeme", move || {
         let info = system_info::snapshot();
+        #[cfg(debug_assertions)]
+        let info = dev::override_info(info);
         let _ = weak_info.upgrade_in_event_loop(move |ui| show_system_info(&ui, &info));
     });
 
@@ -559,7 +561,8 @@ fn show_system_info(ui: &MainWindow, info: &SystemInfo) {
 /// États forcés pour le contrôle visuel, dans les seules constructions de débogage.
 ///
 /// `ATB_DEV="theme=dark;favorites=Services|Registre;collapsed;view=settings"` ; les vues sont
-/// `settings`, `overlay`, `dialog`, `launch-error` et `category=N`. Aucune préférence n'est alors écrite.
+/// `settings`, `overlay`, `dialog`, `launch-error` et `category=N` ;
+/// `demo` affiche un poste fictif. Aucune préférence n'est alors écrite.
 #[cfg(debug_assertions)]
 mod dev {
     use super::*;
@@ -600,6 +603,22 @@ mod dev {
             }
         }
         (settings, false)
+    }
+
+    /// Données fictives pour les captures d'écran publiées (`demo`).
+    pub(super) fn override_info(info: SystemInfo) -> SystemInfo {
+        if !options().is_some_and(|options| options.iter().any(|(key, _)| key == "demo")) {
+            return info;
+        }
+        SystemInfo {
+            host_name: "PC-ADMIN01".into(),
+            domain_or_workgroup: "WORKGROUP".into(),
+            user_name: "administrateur".into(),
+            ipv4_addresses: "192.168.1.20\n10.0.0.5".into(),
+            default_gateway: "192.168.1.1".into(),
+            dns_servers: "192.168.1.10".into(),
+            ..info
+        }
     }
 
     pub(super) fn apply_view(ui: &MainWindow) {

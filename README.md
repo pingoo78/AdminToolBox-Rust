@@ -20,6 +20,35 @@ Consoles MMC, panneaux de configuration, PowerShell, outils Active Directory, LA
 
 ---
 
+## 📸 Aperçu
+
+<div align="center">
+
+<img src="docs/screenshots/main-light.png" alt="Vue principale, thème clair, favoris en tête" width="860" />
+
+*Vue principale (thème clair) : informations du poste, favoris en tête, puis tous les outils. Les outils absents du poste (ici RSAT) sont grisés.*
+
+<img src="docs/screenshots/main-dark.png" alt="Vue principale, thème sombre" width="860" />
+
+*Le même écran en thème sombre.*
+
+</div>
+
+<table>
+<tr>
+<td align="center" width="50%">
+<img src="docs/screenshots/compact.png" alt="Mode compact" /><br/>
+<em>🪟 Mode compact : panneau réduit en icônes, informations empilées</em>
+</td>
+<td align="center" width="50%">
+<img src="docs/screenshots/category-securite.png" alt="Catégorie Sécurité" /><br/>
+<em>🛡️ Navigation par catégorie</em><br/><br/>
+<img src="docs/screenshots/parametres.png" alt="Paramètres et à propos" /><br/>
+<em>⚙️ Paramètres : thème et à propos</em>
+</td>
+</tr>
+</table>
+
 ## 🚀 Pourquoi AdminToolBox ?
 
 AdminToolBox est une application de bureau Windows (**Rust + Slint**) qui rassemble dans une interface unique, claire et réactive les outils système que les administrateurs lancent le plus souvent : consoles `.msc`, applets du panneau de configuration, protocoles `ms-settings:`, consoles PowerShell et Terminal...
@@ -209,6 +238,7 @@ AdminToolBox-Rust/
 ├── crates/
 │   ├── core/        Logique métier (catalogue, disponibilité, lancement, icônes, infos système, paramètres, mises à jour)
 │   └── app/         Interface Slint (ui/), point d'entrée (src/), manifeste UAC et ressources Windows
+├── docs/            Captures d'écran du README
 ├── installer/       Source WiX, texte de la licence et script de génération du MSI
 ├── Cargo.toml       Workspace et version du produit
 └── Cargo.lock       Versions exactes des dépendances
