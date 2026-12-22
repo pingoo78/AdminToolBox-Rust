@@ -1,0 +1,138 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Page Paramètres : thème, à propos, lien du dépôt et état de la mise à jour.
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { FocusRing } from "common.slint";
+
+component Line inherits Text {
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+export component SettingsPage inherits Rectangle {
+    // 0 : système, 1 : clair, 2 : sombre.
+    in property <int> theme-index;
+    in property <string> version;
+    in property <string> build-date;
+    in property <string> update-status;
+    callback theme-selected(int);
+    callback open-link;
+
+    VerticalLayout {
+        alignment: start;
+        spacing: 20px;
+
+        Line {
+            text: "Paramètres";
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+
+            Line {
+                text: "Thème de l'application";
+                font-weight: 600;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                ComboBox {
+                    width: 220px;
+                    model: ["Système", "Clair", "Sombre"];
+                    current-index: root.theme-index;
+                    accessible-label: "Thème de l'application";
+                    selected => { root.theme-selected(self.current-index); }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.control-stroke;
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+
+            Line {
+                text: "AdminToolBox";
+                font-size: 16px;
+                font-weight: 600;
+            }
+
+            Line { text: "Version " + root.version; }
+            Line { text: "Date de build : " + root.build-date; }
+            Line { text: "Développeur : Alexandre ARMENIAN"; }
+            Line { text: "Copyright © 2026 Alexandre ARMENIAN"; }
+            Line {
+                text: "Logiciel libre sous licence GNU GPL v3, fourni sans aucune garantie.";
+                color: Theme.text-secondary;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                link := Rectangle {
+                    width: link-text.preferred-width;
+                    height: link-text.preferred-height;
+                    accessible-role: button;
+                    accessible-label: "Ouvrir " + link-text.text;
+                    accessible-action-default => { root.open-link(); }
+
+                    link-text := Text {
+                        text: "github.com/pingoo78/AdminToolBox-Rust";
+                        color: Theme.accent-text;
+                        accessible-role: none;
+                    }
+
+                    if link-touch.has-hover: Rectangle {
+                        y: parent.height - 2px;
+                        height: 1px;
+                        background: Theme.accent-text;
+                    }
+
+                    link-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-link(); }
+                    }
+
+                    link-focus := FocusScope {
+                        focus-on-click: false;
+                        key-pressed(event) => {
+                            if (event.text == Key.Return || event.text == " ") {
+                                root.open-link();
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+
+                    if link-focus.has-focus: FocusRing { }
+                }
+            }
+
+            Rectangle { height: 0px; }
+
+            Line {
+                text: root.update-status;
+                color: Theme.text-secondary;
+            }
+        }
+    }
+}

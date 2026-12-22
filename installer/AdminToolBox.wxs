@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  This file is part of AdminToolBox.
+  Copyright (C) 2026 Alexandre ARMENIAN
+
+  AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+  the GNU General Public License as published by the Free Software Foundation, either version 3
+  of the License, or (at your option) any later version.
+
+  AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+  See the GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License along with this program.
+  If not, see <https://www.gnu.org/licenses/>.
+-->
+<!--
+  Variables attendues (voir build.ps1) :
+    Version  version du produit (x.y.z)
+    ExePath  chemin de l'exécutable AdminToolBox.exe compilé
+
+  La version Rust coexiste avec la version .NET : UpgradeCode, GUID, dossier d'installation,
+  dossier du menu Démarrer et clé de registre lui sont propres. Ne jamais réutiliser ceux
+  de la version .NET.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package
+    Name="AdminToolBox (Rust)"
+    Manufacturer="Alexandre ARMENIAN"
+    Version="$(var.Version)"
+    UpgradeCode="57cee637-13fa-4447-be76-4cf32f0b0cd4"
+    Scope="perMachine">
+
+    <SummaryInformation Description="Installateur AdminToolBox (Rust)" Manufacturer="Alexandre ARMENIAN" />
+    <MajorUpgrade DowngradeErrorMessage="Une version plus récente d'AdminToolBox (Rust) est déjà installée." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon.ico" SourceFile="$(sys.SOURCEFILEDIR)..\assets\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/pingoo78/AdminToolBox-Rust" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="AdminToolBox-Rust" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppProgramMenuFolder" Name="AdminToolBox (Rust)">
+        <Component Id="StartMenuShortcut" Guid="06a5bc03-c676-4747-ad67-5637d2a6d5de">
+          <Shortcut
+            Id="StartMenuShortcutEntry"
+            Name="AdminToolBox (Rust)"
+            Description="Boîte à outils d'administration Windows (version Rust)"
+            Target="[INSTALLFOLDER]AdminToolBox.exe"
+            WorkingDirectory="INSTALLFOLDER"
+            Icon="AppIcon.ico" />
+          <RemoveFolder Id="RemoveAppProgramMenuFolder" On="uninstall" />
+          <RegistryValue Root="HKCU" Key="Software\AdminToolBox-Rust" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="AdminToolBox (Rust)" Level="1">
+      <ComponentRef Id="StartMenuShortcut" />
+      <Component Id="MainExecutable" Directory="INSTALLFOLDER">
+        <File Id="AdminToolBoxExe" Name="AdminToolBox.exe" Source="$(var.ExePath)" />
+      </Component>
+      <Component Id="LicenseFile" Directory="INSTALLFOLDER">
+        <File Id="LicenseText" Name="LICENSE" Source="$(sys.SOURCEFILEDIR)..\LICENSE" />
+      </Component>
+    </Feature>
+
+    <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)License.rtf" />
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+  </Package>
+</Wix>

@@ -1,0 +1,201 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Panneau de navigation : ouvert (320 px), compact (48 px) ou en superposition.
+import { Theme } from "theme.slint";
+import { Glyph, FocusRing, SubtleButton } from "common.slint";
+
+component NavItem inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> selected;
+    in property <bool> expanded;
+    in property <bool> wanted;
+    callback clicked;
+    // Flèches, Début et Fin : indice visé, relatif (-1, 1) ou absolu (voir NavigationPane).
+    callback move(int);
+    callback focus-taken;
+
+    height: 40px;
+    changed wanted => {
+        if (self.wanted) {
+            focus.focus();
+            root.focus-taken();
+        }
+    }
+    accessible-role: list-item;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        x: 4px;
+        y: 2px;
+        width: parent.width - 8px;
+        height: 36px;
+        border-radius: 4px;
+        background: touch.pressed ? Theme.subtle-pressed
+            : touch.has-hover || root.selected ? Theme.subtle-hover
+            : transparent;
+        clip: true;
+
+        Glyph {
+            x: 10px;
+            width: 20px;
+            text: root.glyph;
+        }
+
+        if root.expanded: Text {
+            x: 44px;
+            width: parent.width - 52px;
+            height: parent.height;
+            text: root.label;
+            color: Theme.text;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    if root.selected: Rectangle {
+        x: 4px;
+        y: 12px;
+        width: 3px;
+        height: 16px;
+        border-radius: 1.5px;
+        background: Theme.accent-text;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.move(-1);
+            } else if (event.text == Key.DownArrow) {
+                root.move(1);
+            } else if (event.text == Key.Home) {
+                root.move(-7);
+            } else if (event.text == Key.End) {
+                root.move(7);
+            } else {
+                return reject;
+            }
+            accept
+        }
+    }
+
+    if focus.has-focus: FocusRing {
+        x: 4px;
+        y: 2px;
+        width: parent.width - 8px;
+        height: 36px;
+    }
+
+    if !root.expanded: Rectangle {
+        Tooltip {
+            Rectangle {
+                background: Theme.flyout;
+                border-color: Theme.flyout-stroke;
+                border-width: 1px;
+                border-radius: 4px;
+
+                HorizontalLayout {
+                    padding: 8px;
+
+                    Text {
+                        text: root.label;
+                        color: Theme.text;
+                        font-size: 12px;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component NavigationPane inherits Rectangle {
+    // 0 à 5 : catégories (0 = « Tous ») ; 6 : paramètres.
+    in property <int> selected;
+    in property <bool> expanded;
+    // Le hamburger est dans la barre de titre en mode minimal.
+    in property <bool> show-toggle: true;
+    callback toggle-pane;
+    callback item-clicked(int);
+
+    property <[{glyph: string, label: string}]> items: [
+        { glyph: "\u{ECA5}", label: "Tous" },
+        { glyph: "\u{E713}", label: "Système" },
+        { glyph: "\u{E774}", label: "Réseau" },
+        { glyph: "\u{EA18}", label: "Sécurité" },
+        { glyph: "\u{E716}", label: "Active Directory" },
+        { glyph: "\u{EAAE}", label: "Consoles" },
+    ];
+
+    // Élément auquel donner le focus ; -1 : aucun. 6 désigne « Paramètres ».
+    property <int> focus-target: -1;
+
+    function move-focus(from: int, step: int) {
+        root.focus-target = max(0, min(6, from + step));
+    }
+
+    clip: true;
+
+    if root.show-toggle: SubtleButton {
+        x: 4px;
+        y: 4px;
+        width: 40px;
+        height: 36px;
+        label: "Basculer le panneau de navigation";
+        clicked => { root.toggle-pane(); }
+
+        Glyph { text: "\u{E700}"; }
+    }
+
+    for item[index] in root.items: NavItem {
+        x: 0;
+        y: (root.show-toggle ? 44px : 4px) + index * 40px;
+        width: root.width;
+        glyph: item.glyph;
+        label: item.label;
+        selected: root.selected == index;
+        expanded: root.expanded;
+        wanted: root.focus-target == index;
+        clicked => { root.item-clicked(index); }
+        move(step) => { root.move-focus(index, step); }
+        focus-taken => { root.focus-target = -1; }
+    }
+
+    NavItem {
+        x: 0;
+        y: root.height - self.height - 4px;
+        width: root.width;
+        glyph: "\u{E713}";
+        label: "Paramètres";
+        selected: root.selected == 6;
+        expanded: root.expanded;
+        wanted: root.focus-target == 6;
+        clicked => { root.item-clicked(6); }
+        move(step) => { root.move-focus(6, step); }
+        focus-taken => { root.focus-target = -1; }
+    }
+}

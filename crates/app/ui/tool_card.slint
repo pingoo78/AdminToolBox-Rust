@@ -1,0 +1,270 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Carte d'outil (140 x 128) et grille à retour à la ligne (cellules de 150 x 138).
+import { Theme } from "theme.slint";
+import { Glyph, FocusRing } from "common.slint";
+
+export struct ToolData {
+    // Indice de l'outil dans le catalogue.
+    index: int,
+    name: string,
+    tooltip: string,
+    icon: image,
+    available: bool,
+    favorite: bool,
+}
+
+// Demande de focus clavier : la carte (ou l'étoile) de l'outil visé la prend en charge, même si
+// elle vient d'être recréée par la reconstruction des grilles.
+export global FocusRequest {
+    // Indice de l'outil dans le catalogue ; -1 : aucune demande.
+    in-out property <int> tool: -1;
+    in-out property <bool> star;
+    // Faux après une action à la souris : le focus revient sans cadre visible.
+    in-out property <bool> ring;
+    // La page peut descendre jusqu'à la cible, mais jamais remonter.
+    in-out property <bool> down-only;
+}
+
+component Flyout inherits Rectangle {
+    in property <string> text;
+
+    background: Theme.flyout;
+    border-color: Theme.flyout-stroke;
+    border-width: 1px;
+    border-radius: 4px;
+
+    HorizontalLayout {
+        padding: 8px;
+
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 12px;
+            wrap: word-wrap;
+            max-width: 320px;
+        }
+    }
+}
+
+component ToolCard inherits Rectangle {
+    in property <ToolData> tool;
+    // Le paramètre indique une action au clavier.
+    callback activated(bool);
+    callback favorite-toggled(bool);
+    // 0 : gauche, 1 : droite, 2 : haut, 3 : bas.
+    callback navigate(int);
+    // Position à l'écran, pour amener la carte dans la zone visible lors d'un focus clavier.
+    callback focused(length, bool);
+    // Haut de la zone visible de la page, à l'écran.
+    in property <length> visible-top;
+    // Décale le FocusScope le temps de focus() : Slint fait défiler la page vers la géométrie
+    // de l'élément focalisé, ce qui la ferait remonter quand la carte est plus haut.
+    property <length> shift;
+
+    property <bool> card-wanted: FocusRequest.tool == tool.index && !FocusRequest.star;
+    property <bool> star-wanted: FocusRequest.tool == tool.index && FocusRequest.star;
+    property <bool> quiet;
+    property <bool> down-only;
+
+    function take-focus() {
+        root.quiet = !FocusRequest.ring;
+        root.down-only = FocusRequest.down-only;
+        FocusRequest.tool = -1;
+        root.shift = root.down-only ? max(0px, root.visible-top - root.absolute-position.y) : 0px;
+    }
+
+    function arrow(event: KeyEvent) -> EventResult {
+        if (event.text == Key.LeftArrow) {
+            root.navigate(0);
+        } else if (event.text == Key.RightArrow) {
+            root.navigate(1);
+        } else if (event.text == Key.UpArrow) {
+            root.navigate(2);
+        } else if (event.text == Key.DownArrow) {
+            root.navigate(3);
+        } else {
+            return reject;
+        }
+        accept
+    }
+
+    // Court délai : la carte doit être placée avant de recevoir le focus.
+    Timer {
+        interval: 16ms;
+        running: root.card-wanted;
+        triggered => {
+            root.take-focus();
+            focus.focus();
+            root.shift = 0px;
+        }
+    }
+
+    Timer {
+        interval: 16ms;
+        running: root.star-wanted;
+        triggered => {
+            root.take-focus();
+            star-focus.focus();
+            root.shift = 0px;
+        }
+    }
+
+    width: 140px;
+    height: 128px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.card-stroke;
+    background: touch.pressed ? Theme.card-pressed : touch.has-hover || star-touch.has-hover ? Theme.card-hover : Theme.card-secondary;
+    opacity: tool.available ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: tool.available ? tool.name : tool.name + " (indisponible sur ce poste)";
+    accessible-description: tool.tooltip;
+    accessible-action-default => { root.activated(true); }
+
+    Image {
+        x: (parent.width - self.width) / 2;
+        y: 26px;
+        width: 28px;
+        height: 28px;
+        source: root.tool.icon;
+        image-fit: contain;
+        accessible-role: none;
+    }
+
+    Text {
+        x: 10px;
+        y: 60px;
+        width: parent.width - 20px;
+        // Deux lignes au plus, puis points de suspension.
+        height: 40px;
+        text: root.tool.name;
+        color: Theme.text;
+        wrap: word-wrap;
+        overflow: elide;
+        horizontal-alignment: center;
+        vertical-alignment: top;
+        accessible-role: none;
+    }
+
+    touch := TouchArea {
+        clicked => { root.activated(false); }
+    }
+
+    focus := FocusScope {
+        y: root.shift;
+        focus-on-click: false;
+        changed has-focus => {
+            if (self.has-focus) {
+                root.focused(root.absolute-position.y, root.down-only);
+            }
+            root.down-only = false;
+        }
+        focus-lost => { root.quiet = false; }
+        key-pressed(event) => {
+            root.quiet = false;
+            if (event.text == Key.Return || event.text == " ") {
+                root.activated(true);
+                return accept;
+            }
+            root.arrow(event)
+        }
+    }
+
+    if focus.has-focus && !root.quiet: FocusRing {
+        border-radius: 8px;
+    }
+
+    if !star-touch.has-hover: Rectangle {
+        Tooltip {
+            Flyout { text: root.tool.tooltip; }
+        }
+    }
+
+    star := Rectangle {
+        x: parent.width - self.width - 10px;
+        y: 10px;
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+        background: star-touch.pressed ? Theme.subtle-pressed : star-touch.has-hover ? Theme.subtle-hover : transparent;
+        accessible-role: button;
+        accessible-label: "Basculer favori : " + root.tool.name;
+        accessible-checkable: true;
+        accessible-checked: root.tool.favorite;
+        accessible-action-default => { root.favorite-toggled(star-focus.has-focus); }
+
+        Glyph {
+            text: root.tool.favorite ? "\u{E735}" : "\u{E734}";
+            font-size: 12px;
+            ink: Theme.dark ? Theme.accent-text : Theme.accent;
+        }
+
+        star-touch := TouchArea {
+            clicked => { root.favorite-toggled(star-focus.has-focus); }
+        }
+
+        star-focus := FocusScope {
+            y: root.shift;
+            focus-on-click: false;
+            changed has-focus => {
+                if (self.has-focus) {
+                    root.focused(root.absolute-position.y, root.down-only);
+                }
+                root.down-only = false;
+            }
+            focus-lost => { root.quiet = false; }
+            key-pressed(event) => {
+                root.quiet = false;
+                if (event.text == Key.Return || event.text == " ") {
+                    root.favorite-toggled(true);
+                    return accept;
+                }
+                root.arrow(event)
+            }
+        }
+
+        if star-focus.has-focus && !root.quiet: FocusRing { }
+
+        Tooltip {
+            Flyout { text: "Basculer favori"; }
+        }
+    }
+}
+
+export component ToolGrid inherits Rectangle {
+    in property <[ToolData]> tools;
+    callback activated(int, bool);
+    callback favorite-toggled(int, bool);
+    // Outil, direction et nombre de colonnes.
+    callback navigate(int, int, int);
+    callback focused(length, bool);
+    in property <length> visible-top;
+
+    property <int> columns: max(1, floor(self.width / 150px));
+
+    height: ceil(tools.length / columns) * 138px;
+
+    for tool[i] in root.tools: ToolCard {
+        x: mod(i, root.columns) * 150px + 5px;
+        y: floor(i / root.columns) * 138px + 5px;
+        tool: tool;
+        activated(keyboard) => { root.activated(tool.index, keyboard); }
+        favorite-toggled(keyboard) => { root.favorite-toggled(tool.index, keyboard); }
+        navigate(direction) => { root.navigate(tool.index, direction, root.columns); }
+        focused(y, down-only) => { root.focused(y, down-only); }
+        visible-top: root.visible-top;
+    }
+}

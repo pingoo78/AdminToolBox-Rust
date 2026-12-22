@@ -1,0 +1,356 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Fenêtre principale : barre de titre, navigation, contenu et dialogue.
+import { ScrollView, Palette } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Glyph, SubtleButton } from "common.slint";
+import { TitleBar } from "titlebar.slint";
+import { NavigationPane } from "navigation.slint";
+import { InfoPanels, InfoData } from "info_panel.slint";
+import { ToolGrid, ToolData, FocusRequest } from "tool_card.slint";
+import { SettingsPage } from "settings_page.slint";
+import { Dialog } from "dialog.slint";
+
+export { Theme, InfoData, ToolData, FocusRequest }
+
+export component MainWindow inherits Window {
+    title: "AdminToolBox";
+    icon: @image-url("app-icon-128.png");
+    preferred-width: 1280px;
+    preferred-height: 880px;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+    background: Theme.window-background;
+
+    in property <[ToolData]> favorites;
+    in property <[ToolData]> tools;
+    in property <[InfoData]> left-info;
+    in property <[InfoData]> right-info;
+    // 0 à 5 : catégories (0 = « Tous ») ; 6 : paramètres.
+    in-out property <int> selected;
+    in property <bool> info-collapsed;
+    in property <int> theme-index;
+    in property <string> version;
+    in property <string> build-date;
+    in property <string> update-status;
+    in property <bool> dialog-open;
+    in property <string> dialog-title;
+    in property <string> dialog-message;
+    in-out property <bool> dialog-keyboard;
+    in property <bool> is-maximized;
+    in property <bool> max-hover;
+    in property <bool> max-pressed;
+    in-out property <bool> overlay-open;
+
+    callback category-selected(int);
+    callback search-edited(string);
+    // Le booléen indique une action au clavier.
+    callback tool-activated(int, bool);
+    callback favorite-toggled(int, bool);
+    // Outil, direction et nombre de colonnes.
+    callback tool-navigate(int, int, int);
+    callback info-toggled;
+    callback theme-selected(int);
+    callback open-link;
+    callback dialog-closed;
+    callback minimize;
+    callback maximize;
+    callback close-window;
+    // La géométrie de la barre de titre ou le thème a changé : Rust doit les relire.
+    callback chrome-changed;
+
+    // Seuils de WinUI : minimal sous 641 px, ouvert à partir de 1008 px.
+    property <bool> minimal: self.width < 641px;
+    property <bool> wide: self.width >= 1008px;
+    property <bool> expanded-open: true;
+    property <bool> pane-inline-open: wide && expanded-open;
+    property <length> content-x: pane-inline-open ? 320px : minimal ? 0px : 48px;
+
+    out property <bool> hamburger-visible: minimal;
+    out property <length> search-x: title-bar.search-x;
+    out property <length> search-y: title-bar.search-y;
+    out property <length> search-width: title-bar.search-width;
+    out property <bool> dark: Theme.dark;
+
+    public function apply-theme(index: int) {
+        Palette.color-scheme = index == 1 ? ColorScheme.light : index == 2 ? ColorScheme.dark : ColorScheme.unknown;
+    }
+
+    public function focus-search() {
+        title-bar.focus-search();
+    }
+
+    public function dismiss-overlay() {
+        root.overlay-open = false;
+    }
+
+    function toggle-pane() {
+        if (wide) {
+            expanded-open = !expanded-open;
+        } else {
+            overlay-open = !overlay-open;
+        }
+    }
+
+    function select(index: int) {
+        root.selected = index;
+        root.overlay-open = false;
+        root.category-selected(index);
+    }
+
+    function handle-key(event: KeyEvent) -> EventResult {
+        if (root.dialog-open) {
+            if (event.text == Key.Return || event.text == Key.Escape || event.text == " ") {
+                root.dialog-closed();
+            }
+            if (event.text == Key.Tab || event.text == Key.Backtab) {
+                root.dialog-keyboard = true;
+            }
+            // Le clavier ne traverse jamais le dialogue.
+            return accept;
+        }
+        if (event.text == Key.Escape && root.overlay-open) {
+            root.overlay-open = false;
+            return accept;
+        }
+        reject
+    }
+
+    changed minimal => {
+        overlay-open = false;
+        expanded-open = true;
+        root.chrome-changed();
+    }
+    changed wide => {
+        overlay-open = false;
+        expanded-open = true;
+    }
+    changed search-x => { root.chrome-changed(); }
+    changed search-width => { root.chrome-changed(); }
+    changed dark => { root.chrome-changed(); }
+    changed dialog-open => {
+        if (self.dialog-open) {
+            keys.focus();
+        }
+    }
+
+    forward-focus: keys;
+
+    keys := FocusScope {
+        width: 100%;
+        height: 100%;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => { root.handle-key(event) }
+        key-pressed(event) => { root.handle-key(event) }
+
+        // Couche de contenu.
+        Rectangle {
+            x: root.content-x;
+            y: 60px;
+            width: parent.width - self.x + 1px;
+            height: parent.height - self.y + 1px;
+            background: Theme.layer;
+            border-width: 1px;
+            border-color: Theme.layer-stroke;
+            border-top-left-radius: root.minimal ? 0px : 8px;
+        }
+
+        content := Rectangle {
+            x: root.content-x + 24px;
+            y: 76px;
+            width: parent.width - self.x - 24px;
+            height: parent.height - self.y - 24px;
+
+            if root.selected < 6: Rectangle {
+                width: 100%;
+                height: 100%;
+
+                SubtleButton {
+                    x: parent.width - self.width;
+                    y: 0;
+                    width: 32px;
+                    height: 24px;
+                    label: "Réduire / développer les informations du poste";
+                    clicked => { root.info-toggled(); }
+
+                    Glyph {
+                        text: root.info-collapsed ? "\u{E70D}" : "\u{E70E}";
+                        font-size: 12px;
+                    }
+                }
+
+                info := InfoPanels {
+                    x: 0;
+                    y: 28px;
+                    width: parent.width;
+                    visible: !root.info-collapsed;
+                    stacked: root.minimal;
+                    left-items: root.left-info;
+                    right-items: root.right-info;
+                }
+
+                scroll := ScrollView {
+                    property <length> top: root.info-collapsed ? 28px + 16px : 28px + info.height + 16px;
+
+                    function reveal(card-y: length, down-only: bool) {
+                        // Position de la carte par rapport à la zone visible.
+                        if (card-y - self.absolute-position.y < 0px && !down-only) {
+                            self.content-y += self.absolute-position.y - card-y + 5px;
+                        } else if (card-y + 133px - self.absolute-position.y > self.visible-height) {
+                            self.content-y -= card-y + 133px - self.absolute-position.y - self.visible-height;
+                        }
+                    }
+
+                    x: 0;
+                    y: self.top;
+                    width: parent.width;
+                    height: max(0px, parent.height - self.top);
+                    content-width: self.visible-width;
+                    content-height: list.height;
+                    horizontal-scrollbar-policy: always-off;
+
+                    list := Rectangle {
+                        property <bool> has-favorites: root.favorites.length > 0;
+                        property <length> favorites-height: has-favorites ? 27px + favorite-grid.height + 20px : 0px;
+
+                        x: 0;
+                        y: 0;
+                        width: scroll.visible-width;
+                        height: favorites-height + (has-favorites ? 27px : 0px) + all-grid.height;
+
+                        if list.has-favorites: Text {
+                            x: 0;
+                            y: 0;
+                            height: 19px;
+                            text: "Favoris";
+                            color: Theme.text-secondary;
+                        }
+
+                        favorite-grid := ToolGrid {
+                            x: 0;
+                            y: 27px;
+                            width: parent.width;
+                            visible: list.has-favorites;
+                            tools: root.favorites;
+                            activated(index, keyboard) => { root.tool-activated(index, keyboard); }
+                            favorite-toggled(index, keyboard) => { root.favorite-toggled(index, keyboard); }
+                            navigate(index, direction, columns) => { root.tool-navigate(index, direction, columns); }
+                            focused(y, down-only) => { scroll.reveal(y, down-only); }
+                            visible-top: scroll.absolute-position.y;
+                        }
+
+                        if list.has-favorites: Text {
+                            x: 0;
+                            y: list.favorites-height;
+                            height: 19px;
+                            text: "Tous les outils";
+                            color: Theme.text-secondary;
+                        }
+
+                        all-grid := ToolGrid {
+                            x: 0;
+                            y: list.favorites-height + (list.has-favorites ? 27px : 0px);
+                            width: parent.width;
+                            tools: root.tools;
+                            activated(index, keyboard) => { root.tool-activated(index, keyboard); }
+                            favorite-toggled(index, keyboard) => { root.favorite-toggled(index, keyboard); }
+                            navigate(index, direction, columns) => { root.tool-navigate(index, direction, columns); }
+                            focused(y, down-only) => { scroll.reveal(y, down-only); }
+                            visible-top: scroll.absolute-position.y;
+                        }
+                    }
+                }
+            }
+
+            if root.selected == 6: SettingsPage {
+                x: 0;
+                y: 0;
+                width: min(480px, parent.width);
+                height: parent.height;
+                theme-index: root.theme-index;
+                version: root.version;
+                build-date: root.build-date;
+                update-status: root.update-status;
+                theme-selected(index) => { root.theme-selected(index); }
+                open-link => { root.open-link(); }
+            }
+        }
+
+        if !root.minimal: NavigationPane {
+            x: 0;
+            y: 60px;
+            width: root.content-x;
+            height: parent.height - 60px;
+            selected: root.selected;
+            expanded: root.pane-inline-open;
+            toggle-pane => { root.toggle-pane(); }
+            item-clicked(index) => { root.select(index); }
+        }
+
+        // Panneau en superposition : se ferme au clic extérieur.
+        if root.overlay-open: TouchArea {
+            y: 60px;
+            height: parent.height - 60px;
+            clicked => { root.overlay-open = false; }
+            scroll-event => { accept }
+        }
+
+        if root.overlay-open: Rectangle {
+            x: 0;
+            y: 60px;
+            width: 320px;
+            height: parent.height - 60px;
+            background: Theme.flyout;
+            border-width: 1px;
+            border-color: Theme.flyout-stroke;
+            border-top-right-radius: 8px;
+
+            TouchArea { }
+
+            NavigationPane {
+                width: parent.width;
+                height: parent.height;
+                selected: root.selected;
+                expanded: true;
+                show-toggle: !root.minimal;
+                toggle-pane => { root.toggle-pane(); }
+                item-clicked(index) => { root.select(index); }
+            }
+        }
+
+        title-bar := TitleBar {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            hamburger-visible: root.minimal;
+            maximized: root.is-maximized;
+            max-hover: root.max-hover;
+            max-pressed: root.max-pressed;
+            toggle-pane => { root.toggle-pane(); }
+            search-edited(text) => { root.search-edited(text); }
+            minimize => { root.minimize(); }
+            maximize => { root.maximize(); }
+            close => { root.close-window(); }
+        }
+
+        if root.dialog-open: Dialog {
+            heading: root.dialog-title;
+            message: root.dialog-message;
+            keyboard: root.dialog-keyboard;
+            closed => { root.dialog-closed(); }
+        }
+    }
+}

@@ -1,0 +1,238 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Barre de titre intégrée : hamburger (mode minimal), icône, nom, recherche et boutons système.
+// Les zones interactives sont communiquées à Rust, qui répond aux tests de position Windows.
+import { Theme } from "theme.slint";
+import { Glyph, FocusRing, SubtleButton } from "common.slint";
+
+component CaptionButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> danger;
+    in property <bool> hovered: touch.has-hover;
+    in property <bool> pressed: touch.pressed;
+    callback clicked;
+
+    width: 46px;
+    height: 32px;
+    background: danger && (pressed || hovered) ? (pressed ? #b3271c : #c42b1c)
+        : pressed ? Theme.subtle-pressed
+        : hovered ? Theme.subtle-hover
+        : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    Glyph {
+        text: root.glyph;
+        font-size: 10px;
+        ink: root.danger && (root.pressed || root.hovered) ? white : Theme.text;
+    }
+}
+
+component SearchBox inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    callback edited(string);
+
+    public function focus-input() {
+        input.focus();
+    }
+
+    function clear() {
+        input.text = "";
+        root.edited("");
+        input.focus();
+    }
+
+    height: 32px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.control-stroke;
+    background: input.has-focus ? Theme.control-active : Theme.control;
+    clip: true;
+
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+
+    Rectangle {
+        x: 11px;
+        width: parent.width - 11px - (input.text == "" ? 38px : 66px);
+        clip: true;
+
+        if input.text == "" && input.preedit-text == "": Text {
+            x: 0;
+            text: "Rechercher un outil...";
+            color: Theme.text-secondary;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        input := TextInput {
+            width: parent.width;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+            single-line: true;
+            color: Theme.text;
+            selection-background-color: Theme.accent;
+            selection-foreground-color: white;
+            accessible-label: "Rechercher un outil";
+            edited => { root.edited(self.text); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape && self.text != "") {
+                    root.clear();
+                    return accept;
+                }
+                reject
+            }
+        }
+    }
+
+    if input.text != "": Rectangle {
+        x: parent.width - 60px;
+        y: 4px;
+        width: 26px;
+        height: 24px;
+        border-radius: 4px;
+        background: clear-touch.pressed ? Theme.subtle-pressed : clear-touch.has-hover ? Theme.subtle-hover : transparent;
+        accessible-role: button;
+        accessible-label: "Effacer la recherche";
+        accessible-action-default => { root.clear(); }
+
+        Glyph {
+            text: "\u{E894}";
+            font-size: 10px;
+            ink: Theme.text-secondary;
+        }
+
+        clear-touch := TouchArea {
+            clicked => { root.clear(); }
+        }
+    }
+
+    Glyph {
+        x: parent.width - 30px;
+        width: 20px;
+        text: "\u{E721}";
+        font-size: 12px;
+        ink: Theme.text-secondary;
+    }
+
+    // Soulignement : accentué quand le champ a le focus.
+    Rectangle {
+        y: parent.height - self.height;
+        height: input.has-focus ? 2px : 1px;
+        background: input.has-focus ? Theme.accent : Theme.control-strong;
+    }
+}
+
+export component TitleBar inherits Rectangle {
+    in property <bool> hamburger-visible;
+    in property <bool> maximized;
+    in property <bool> max-hover;
+    in property <bool> max-pressed;
+    out property <length> search-x: search.x;
+    out property <length> search-width: search.width;
+    out property <length> search-y: search.y;
+
+    callback toggle-pane;
+    callback search-edited(string);
+    callback minimize;
+    callback maximize;
+    callback close;
+
+    public function focus-search() {
+        search.focus-input();
+    }
+
+    property <bool> name-visible: self.width >= 700px;
+    // Fin de la partie gauche : la recherche est centrée entre elle et la colonne des boutons.
+    property <length> left-end: (hamburger-visible ? 44px : 0px) + 36px + (name-visible ? app-name.preferred-width : 0px);
+    property <length> right-start: self.width - 140px;
+
+    height: 60px;
+
+    if hamburger-visible: SubtleButton {
+        x: 4px;
+        y: 10px;
+        width: 40px;
+        height: 40px;
+        label: "Basculer le panneau de navigation";
+        clicked => { root.toggle-pane(); }
+
+        Glyph { text: "\u{E700}"; }
+    }
+
+    Image {
+        x: (root.hamburger-visible ? 44px : 0px) + 12px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        source: @image-url("app-icon-32.png");
+        accessible-role: none;
+    }
+
+    app-name := Text {
+        x: (root.hamburger-visible ? 44px : 0px) + 36px;
+        y: 0;
+        height: parent.height;
+        width: self.preferred-width;
+        visible: root.name-visible;
+        text: "AdminToolBox";
+        font-size: 12px;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+
+    search := SearchBox {
+        width: min(330px, root.right-start - root.left-end - 16px);
+        x: root.left-end + (root.right-start - root.left-end - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        edited(text) => { root.search-edited(text); }
+    }
+
+    CaptionButton {
+        x: parent.width - 138px;
+        y: 0;
+        glyph: "\u{E921}";
+        label: "Réduire";
+        clicked => { root.minimize(); }
+    }
+
+    // Survol et appui viennent des messages non clients (HTMAXBUTTON, menu Snap Layouts).
+    CaptionButton {
+        x: parent.width - 92px;
+        y: 0;
+        glyph: root.maximized ? "\u{E923}" : "\u{E922}";
+        label: root.maximized ? "Restaurer" : "Agrandir";
+        hovered: root.max-hover;
+        pressed: root.max-pressed;
+        clicked => { root.maximize(); }
+    }
+
+    CaptionButton {
+        x: parent.width - 46px;
+        y: 0;
+        glyph: "\u{E8BB}";
+        label: "Fermer";
+        danger: true;
+        clicked => { root.close(); }
+    }
+}

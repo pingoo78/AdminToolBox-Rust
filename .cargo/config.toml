@@ -1,0 +1,3 @@
+# Runtime C++ lié statiquement : l'exécutable tourne sur un Windows sans redistribuable Visual C++.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

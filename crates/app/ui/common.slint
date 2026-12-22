@@ -1,0 +1,94 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Éléments partagés : glyphe d'icône, cadre de focus clavier et bouton discret.
+import { Theme } from "theme.slint";
+
+// Pictogramme décoratif. Le texte est enfermé dans un Rectangle : un composant héritant de Text
+// reçoit d'office un rôle d'accessibilité là où il est utilisé, et serait lu par les lecteurs d'écran.
+export component Glyph inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: 16px;
+    in property <color> ink: Theme.text;
+
+    Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        font-family: Theme.icon-font;
+        font-size: root.font-size;
+        color: root.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+export component FocusRing inherits Rectangle {
+    border-width: 2px;
+    border-color: Theme.focus;
+    border-radius: 4px;
+    background: transparent;
+}
+
+// Bouton sans fond (hamburger, chevron des panneaux) ; son contenu est fourni par l'appelant.
+export component SubtleButton inherits Rectangle {
+    in property <string> label;
+    in property <string> tooltip: label;
+    callback clicked;
+
+    border-radius: 4px;
+    background: touch.pressed ? Theme.subtle-pressed : touch.has-hover ? Theme.subtle-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    @children
+
+    if focus.has-focus: FocusRing { }
+
+    Tooltip {
+        Rectangle {
+            background: Theme.flyout;
+            border-color: Theme.flyout-stroke;
+            border-width: 1px;
+            border-radius: 4px;
+
+            HorizontalLayout {
+                padding: 8px;
+
+                Text {
+                    text: root.tooltip;
+                    color: Theme.text;
+                    font-size: 12px;
+                }
+            }
+        }
+    }
+}

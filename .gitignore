@@ -1,0 +1,5 @@
+/target/
+*.msi
+*.wixpdb
+.wix/
+.vs/

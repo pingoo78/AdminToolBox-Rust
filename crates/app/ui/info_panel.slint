@@ -1,0 +1,114 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Cartes d'informations du poste : 60 % / 40 % côte à côte, empilées en mode minimal.
+import { Theme } from "theme.slint";
+import { Glyph } from "common.slint";
+
+export struct InfoData {
+    glyph: string,
+    label: string,
+    value: string,
+}
+
+component InfoCard inherits Rectangle {
+    in property <[InfoData]> items;
+    in property <length> text-width;
+
+    background: Theme.card;
+    border-color: Theme.card-stroke;
+    border-width: 1px;
+    border-radius: 8px;
+    min-height: flow.preferred-height + 32px;
+
+    flow := FlexboxLayout {
+        x: 20px;
+        y: 16px;
+        width: parent.width - 40px;
+        height: self.preferred-height;
+        flex-direction: row;
+        flex-wrap: wrap;
+        alignment: start;
+        cross-axis-alignment: start;
+        cross-axis-line-alignment: start;
+        spacing-horizontal: 20px;
+        spacing-vertical: 16px;
+
+        for item in root.items: HorizontalLayout {
+            width: root.text-width + 28px;
+            spacing: 10px;
+            alignment: start;
+
+            VerticalLayout {
+                alignment: start;
+                padding-top: 2px;
+
+                Glyph {
+                    width: 18px;
+                    height: 20px;
+                    text: item.glyph;
+                    font-size: 18px;
+                    ink: Theme.accent-text;
+                }
+            }
+
+            VerticalLayout {
+                width: root.text-width;
+                spacing: 2px;
+
+                Text {
+                    width: root.text-width;
+                    text: item.label;
+                    font-size: 11px;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    width: root.text-width;
+                    text: item.value;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}
+
+export component InfoPanels inherits Rectangle {
+    in property <[InfoData]> left-items;
+    in property <[InfoData]> right-items;
+    in property <bool> stacked;
+
+    height: stacked ? left.min-height + 16px + right.min-height : max(left.min-height, right.min-height);
+
+    left := InfoCard {
+        x: 0;
+        y: 0;
+        width: root.stacked ? root.width : (root.width - 16px) * 0.6;
+        height: root.stacked ? self.min-height : root.height;
+        items: root.left-items;
+        text-width: 186px;
+    }
+
+    right := InfoCard {
+        x: root.stacked ? 0px : left.width + 16px;
+        y: root.stacked ? left.height + 16px : 0px;
+        width: root.stacked ? root.width : (root.width - 16px) * 0.4;
+        height: root.stacked ? self.min-height : root.height;
+        items: root.right-items;
+        text-width: 146px;
+    }
+}

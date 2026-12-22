@@ -1,0 +1,134 @@
+// This file is part of AdminToolBox.
+// Copyright (C) 2026 Alexandre ARMENIAN
+//
+// AdminToolBox is free software: you can redistribute it and/or modify it under the terms of
+// the GNU General Public License as published by the Free Software Foundation, either version 3
+// of the License, or (at your option) any later version.
+//
+// AdminToolBox is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+// without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+// See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with this program.
+// If not, see <https://www.gnu.org/licenses/>.
+
+// Dialogue modal dans la fenêtre, fermé par OK, Entrée ou Échap (clavier géré par MainWindow).
+import { Theme } from "theme.slint";
+import { Glyph, FocusRing } from "common.slint";
+
+export component Dialog inherits Rectangle {
+    in property <string> heading;
+    in property <string> message;
+    // Le cadre de focus de OK n'est montré qu'en navigation clavier.
+    in property <bool> keyboard;
+    callback closed;
+
+    background: Theme.smoke;
+
+    // Bloque les clics et la molette vers le contenu situé dessous, en laissant les boutons
+    // système (coin supérieur droit) utilisables, comme avec le ContentDialog de WinUI.
+    TouchArea {
+        y: 32px;
+        height: parent.height - 32px;
+        scroll-event => { accept }
+    }
+
+    TouchArea {
+        x: 0;
+        y: 0;
+        width: parent.width - 138px;
+        height: 32px;
+    }
+
+    measure := Text {
+        visible: false;
+        text: root.message;
+        accessible-role: none;
+    }
+
+    panel := Rectangle {
+        width: min(min(max(320px, measure.preferred-width + 50px), 548px), root.width - 32px);
+        height: layout.preferred-height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        background: Theme.dialog-footer;
+        border-color: Theme.flyout-stroke;
+        border-width: 1px;
+        border-radius: 8px;
+        clip: true;
+        accessible-role: groupbox;
+        accessible-label: root.heading + ". " + root.message;
+
+        layout := VerticalLayout {
+            padding: 1px;
+
+            Rectangle {
+                background: Theme.dialog-body;
+                border-top-left-radius: 7px;
+                border-top-right-radius: 7px;
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 12px;
+
+                    Text {
+                        text: root.heading;
+                        color: Theme.text;
+                        font-size: 20px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        width: panel.width - 50px;
+                        text: root.message;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                padding: 24px;
+                spacing: 8px;
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                }
+
+                Rectangle {
+                    width: (panel.width - 58px) / 2;
+                    height: 32px;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: Theme.control-stroke;
+                    background: ok.pressed ? Theme.card-pressed : ok.has-hover ? Theme.card-hover : Theme.card;
+                    accessible-role: button;
+                    accessible-label: "OK";
+                    accessible-action-default => { root.closed(); }
+
+                    Text {
+                        text: "OK";
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+
+                    ok := TouchArea {
+                        clicked => { root.closed(); }
+                    }
+
+                    if root.keyboard: FocusRing {
+                        x: -3px;
+                        y: -3px;
+                        width: parent.width + 6px;
+                        height: parent.height + 6px;
+                        border-radius: 6px;
+                    }
+                }
+            }
+        }
+    }
+}
